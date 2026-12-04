@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personio Toolbox</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>🧰 Personio Toolbox</h2>
+      <nav>
+        <button data-tab="dashboard" class="active">Dashboard</button>
+		<button class="nav-item" data-tab="scripts">
+		  <span>Skripte</span>
+		  <span id="scriptCountBadge" class="count-badge">0</span>
+		</button>
+        <button data-tab="settings">Einstellungen</button>
+      </nav>
+      <p class="muted">Version 1.0.0</p>
+    </aside>
+
+    <main>
+      <section id="dashboard" class="tab active">
+        <h1>Dashboard</h1>
+        <p>Willkommen in deiner Personio Toolbox.</p>
+        <div class="stats">
+          <div class="panel">
+            <h3 id="scriptCount">0</h3>
+            <span>Gespeicherte Skripte</span>
+          </div>
+          <div class="panel">
+            <h3 id="activeCount">0</h3>
+            <span>Aktive Skripte</span>
+          </div>
+        </div>
+        <h2>Aktive Skripte</h2>
+        <div id="dashboardScripts"></div>
+      </section>
+
+      <section id="scripts" class="tab">
+        <h1>JavaScript Editor</h1>
+
+        <div class="editor-layout">
+          <div class="panel">
+            <h3>Meine Skripte</h3>
+			<button id="newScript">Neues Skript</button><br><br>
+            <div id="scriptList"></div>
+          </div>
+
+          <div class="panel editor">
+		    <label class="check">
+              <input type="checkbox" id="scriptEnabled">
+              Skript aktivieren
+            </label>
+			
+		    <div class="form-group">
+			  <label for="scriptName">Skriptname</label>
+			  <input type="text" id="scriptName">
+			</div>
+						
+			<div class="form-group">
+			  <label for="scriptPath">Ausführungs-URL</label>
+			  <input
+				type="text"
+				id="scriptPath"
+				placeholder="z.B. /employee/"
+			  >
+			  <small>Auf welcher URL soll dieses Skript ausgeführt werden?</small>
+			</div>
+			
+			
+            <label for="scriptCode">JavaScript</label>
+            <textarea id="scriptCode" spellcheck="false"
+              placeholder="// Dein JavaScript-Code hier..."></textarea>
+			  
+            <label for="scriptSettings">Individuelle Einstellungen (JSON)</label>
+            <textarea id="scriptSettings" class="small-editor"
+              spellcheck="false">{}</textarea>
+
+            <div class="toolbar">
+              <button id="saveScript">Speichern</button>
+              <button id="runScript">Jetzt ausführen</button>
+              <button id="deleteScript" class="danger">Löschen</button>
+            </div>
+            <pre id="editorStatus"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings" class="tab">
+        <h1>Einstellungen</h1>
+        <div class="panel">
+          <label class="check">
+            <input type="checkbox" id="autoRun">
+            Automatische Skriptausführung aktivieren
+          </label>
+          <p class="muted">
+            Aktivierte Skripte werden beim Laden passender
+            Personio-Seiten ausgeführt.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Konfiguration</h3>
+          <button id="exportConfig">Exportieren</button>
+          <button id="importConfig">Importieren</button>
+          <input type="file" id="importFile" accept=".json" hidden>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
