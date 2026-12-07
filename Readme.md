@@ -6,29 +6,25 @@ Author: Willy Woitas
 
 ## Setup
 
+1.
 ```
 $ git clone https://github.com/Neofonie/Personio-Shifts.git
 ```
-
-[Chrome Erweiterung](chrome://extensions/) öffnen
-
+1. Chrome Erweiterung `chrome://extensions/` öffnen
 1. `Entpackte Erweiterung laden` drücken
-2. `C:\neofonie\personio-shifts` auswählen
-3. `Personio Toolbox 1.1.0` > `Details` öffnen
-4. `Nutzerscripts zulassen` aktivieren (Dies dient das die Skripte im Personio Tab ausgeführt werden können) 
+1. `C:\neofonie\personio-shifts` auswählen
+1. `Personio Toolbox 1.1.0` > `Details` öffnen
+1. `Nutzerscripts zulassen` aktivieren (Dies dient das die Skripte im Personio Tab ausgeführt werden können)
+
 ![Addon Settings](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon-settings.png)
-5. Über das `P` im Chrome oben rechts `Einstellungen öffnen` drücken
+
+1. Über das `P` im Chrome oben rechts `Einstellungen öffnen` drücken
+
 ![Toolbox im Chrome](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon.png)
+
 ![Skripte Setup](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/option.png)
 
 ## Default Skripte
-
-Personio Default Zustand ohne aktive Skripte:
-![Personio Default](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-without.png)
-
-Personio Zustand mit aktiven Skripten:
-![Personio Fixxed](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-active.png)
-![Personio Fixxed console](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/console.png)
 
 ### 1. Pause entfernen
 
@@ -59,6 +55,16 @@ Hier wird per Regexp gefiltert bei der Eingabe von einem Kommentar. Beispiel: "P
 stehen soll aber man kopiert zum Beispiel aus dem Jira "Projekt Name 🐝PRD-12345 Ticket Beschreibung", der Filter 
 nimmt dann nur die Ticket "PRD-12345" aus dem Clipboard. Dieser Filter/Skript kann angepasst werden.
 
+## Zustände
+
+Personio Default Zustand ohne aktive Skripte:
+![Personio Default](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-without.png)
+
+Personio Zustand mit aktiven Skripten:
+![Personio Fixxed](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-active.png)
+
+Browser console:
+![Personio Fixxed console](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/console.png)
 
 
 Viel Spaß damit.
