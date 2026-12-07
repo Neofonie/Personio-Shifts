@@ -1,12 +1,10 @@
-
 let scripts = [];
 let selectedId = null;
 let settings = { autoRun: true };
 
 const $ = id => document.getElementById(id);
 
-const PERSONIO_URL =
-  "https://neofonie-gmbh-1.app.personio.com/";
+const PERSONIO_URL = "https://neofonie-gmbh-1.app.personio.com/";
 
 // =====================================
 // VORBEREITETE BEISPIELSKRIPTE
@@ -15,47 +13,559 @@ const PERSONIO_URL =
 function getDefaultScripts() {
   return [
     {
-      id: "attendance-time-autofill",
-      name: "Arbeitszeit automatisch übernehmen",
-      enabled: false,
-      path: "/attendance/",
+      id: "empty-pause-remover",
+      name: "Pause entfernen",
+      enabled: true,
+      path: "/attendance/employee",
       settings: {},
-      code: `// Arbeitszeit-Automatik
-// Übernimmt die Endzeit der vorherigen Zeile
-// als Startzeit der neuen Zeile.
+      code: String.raw`(() => {
+  const ROW_SELECTOR = '[data-test-id="timeEntryRow"]';
 
-console.log("[Personio Toolbox] Arbeitszeit-Automatik geladen");
+  function hasValidTime(row) {
+    const groups = [
+      row.querySelector('[data-test-id$=".start"]'),
+      row.querySelector('[data-test-id$=".end"]')
+    ];
 
-// Hier deinen Zeit-Automatik-Code einfügen.
+    if (groups.some(group => !group)) return false;
+
+    return groups.every(group => {
+      const segments = group.querySelectorAll(
+        '[role="spinbutton"]'
+      );
+
+      if (segments.length < 2) return false;
+
+      return Array.from(segments).every(segment => {
+        const value = segment.textContent.trim();
+        const isPlaceholder =
+          segment.className.includes("placeholder");
+
+        return !isPlaceholder && /^\d{1,2}$/.test(value);
+      });
+    });
+  }
+
+  function processRows() {
+    document.querySelectorAll(ROW_SELECTOR).forEach(row => {
+      const select = row.querySelector("select");
+      const isPause = select?.value === "break";
+
+      if (!isPause) {
+        row.style.removeProperty("display");
+        return;
+      }
+
+      if (!hasValidTime(row)) {
+        row.style.setProperty("display", "none", "important");
+      } else {
+        row.style.removeProperty("display");
+      }
+    });
+  }
+
+  processRows();
+
+  const observer = new MutationObserver(processRows);
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true
+  });
+
+  console.log("[Personio Skript - Leere Pausen entfernen] Aktiviert");
+})();
 `
     },
     {
-      id: "project-autoselect",
-      name: "Projekt automatisch auswählen",
-      enabled: false,
-      path: "/attendance/",
+      id: "endtime-overtaker",
+      name: "Endzeit mit übernehmen",
+      enabled: true,
+      path: "/attendance/employee",
       settings: {},
-      code: `// Projekt-Autoselektion
+      code: String.raw`(() => {
+  const KEY = "__attendanceTimeAutofill";
 
-console.log("[Personio Toolbox] Projekt-Autoselektion geladen");
+  if (window[KEY]?.destroy) {
+    window[KEY].destroy();
+  }
 
-// Hier deinen Projekt-Picker-Code einfügen.
+  const CONFIG = {
+    enabled: true,
+    selector: '[data-test-id^="periods."][data-test-id$=".start"]',
+    rowSelector: '[data-test-id="timeEntryRow"]'
+  };
+
+  const processed = new WeakSet();
+
+  const getSegments = (group) => ({
+    hours: group.querySelector('[aria-label="Stunden"]'),
+    minutes: group.querySelector('[aria-label="Minuten"]')
+  });
+
+  const getTime = (group) => {
+    const { hours, minutes } = getSegments(group);
+    if (!hours || !minutes) return null;
+
+    const h = hours.textContent.trim();
+    const m = minutes.textContent.trim();
+
+    if (!/^\d{1,2}$/.test(h) || !/^\d{1,2}$/.test(m)) {
+      return null;
+    }
+
+    const hour = Number(h);
+    const minute = Number(m);
+
+    if (hour > 23 || minute > 59) return null;
+
+    return ${"`${String(hour).padStart(2, \"0\")}:${String(minute).padStart(2, \"0\")}`;"}
+  };
+
+  const getPreviousEnd = (row) => {
+    const rows = [...document.querySelectorAll(CONFIG.rowSelector)];
+    const index = rows.indexOf(row);
+
+    for (let i = index - 1; i >= 0; i--) {
+      const end = rows[i].querySelector('[data-test-id$=".end"]');
+      const time = end && getTime(end);
+
+      if (time && time !== "00:00") return time;
+    }
+
+    return null;
+  };
+
+  // Ein Segment gezielt ersetzen
+  const setSegment = (element, value) => {
+    if (!element) return false;
+
+    element.focus();
+
+    const selection = window.getSelection();
+    const range = document.createRange();
+
+    range.selectNodeContents(element);
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const inserted = document.execCommand(
+      "insertText",
+      false,
+      value
+    );
+
+    return inserted;
+  };
+
+  const applyTime = (group, time) => {
+    const [hour, minute] = time.split(":");
+    const { hours, minutes } = getSegments(group);
+
+    if (!hours || !minutes) return false;
+
+    // Stunden und Minuten nacheinander setzen
+    if (!setSegment(hours, hour)) return false;
+
+    // React kurz Zeit zur Verarbeitung geben
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        if (!group.isConnected) {
+          resolve(false);
+          return;
+        }
+
+        const current = getSegments(group);
+
+        if (!current.hours || !current.minutes) {
+          resolve(false);
+          return;
+        }
+
+        if (current.hours.textContent.trim().padStart(2, "0") !== hour) {
+          resolve(false);
+          return;
+        }
+
+        if (!setSegment(current.minutes, minute)) {
+          resolve(false);
+          return;
+        }
+
+        requestAnimationFrame(() => {
+          resolve(getTime(group) === time);
+        });
+      });
+    });
+  };
+
+  const onFocus = (event) => {
+    if (!CONFIG.enabled) return;
+
+    const group = event.target.closest(CONFIG.selector);
+    if (!group) return;
+
+    const row = group.closest(CONFIG.rowSelector);
+    if (!row || processed.has(row)) return;
+
+    if (getTime(group) !== "00:00") return;
+
+    const previousTime = getPreviousEnd(row);
+    if (!previousTime) return;
+
+    processed.add(row);
+
+    requestAnimationFrame(async () => {
+      if (!CONFIG.enabled || !group.isConnected) return;
+      if (getTime(group) !== "00:00") return;
+
+      const success = await applyTime(group, previousTime);
+
+      if (success) {
+        console.log("[Zeit-Automatik] Übernommen:", previousTime);
+      } else {
+        console.warn("[Zeit-Automatik] Übernahme fehlgeschlagen:", previousTime);
+        processed.delete(row);
+      }
+    });
+  };
+
+  document.addEventListener("focusin", onFocus, true);
+
+  window[KEY] = {
+    enable() {
+      CONFIG.enabled = true;
+    },
+    disable() {
+      CONFIG.enabled = false;
+    },
+    toggle() {
+      CONFIG.enabled = !CONFIG.enabled;
+      return CONFIG.enabled;
+    },
+    destroy() {
+      document.removeEventListener("focusin", onFocus, true);
+      delete window[KEY];
+    },
+    get enabled() {
+      return CONFIG.enabled;
+    }
+  };
+
+  console.log("[Personio Skript - Zeit-Automatische übernahme] Aktiviert");
+  return window[KEY];
+})();
+`
+    },
+    {
+      id: "time-cell-smaller",
+      name: "Zeit Spalte kleiner",
+      enabled: true,
+      path: "/attendance/employee",
+      settings: {},
+      code: String.raw`(() => {
+  // Spalten pixel für kleinere Bildschirme
+  const COLUMN_WIDTH = 173;
+  const CSS_VARIABLE = '--time-range-column-width';
+
+  function applyWidth() {
+    document.querySelectorAll('[role="treegrid"]').forEach(element => {
+      element.style.setProperty(
+        CSS_VARIABLE,
+        ${"`${COLUMN_WIDTH}px`"}
+      );
+    });
+  }
+
+  applyWidth();
+
+  const observer = new MutationObserver(applyWidth);
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  console.log(${"`[Personio Skript - Zeit Spaltenbreite] ${COLUMN_WIDTH}px`"});
+})();
+`
+    },
+    {
+      id: "comment-input-fixed",
+      name: "Kommentar Input feste Breite",
+      enabled: true,
+      path: "/attendance/employee",
+      settings: {},
+      code: String.raw`(() => {
+  const KEY = "__personioCommentWidth";
+
+  if (window[KEY]?.destroy) window[KEY].destroy();
+
+  function applyWidth() {
+    document
+      .querySelectorAll('input[data-test-id$="-comment"]')
+      .forEach(input => {
+        const parent = input.parentElement;
+
+        if (!parent) return;
+
+        parent.style.setProperty("width", "300px", "important");
+      });
+  }
+
+  applyWidth();
+
+  const observer = new MutationObserver(applyWidth);
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  window[KEY] = {
+    apply: applyWidth,
+    destroy() {
+      observer.disconnect();
+      delete window[KEY];
+    }
+  };
+
+  console.log("[Personio Skript - Kommentar Input] auf 300px gesetzt.");
+})();`
+    },
+    {
+      id: "project-auto-selector",
+      name: "Projekt vorselektierer",
+      enabled: false,
+      path: "/attendance/employee",
+      settings: {},
+      code: String.raw`(() => {
+  const KEY = "__projectAutoSelect";
+
+  // Alte Instanz entfernen
+  if (window[KEY]?.destroy) {
+    window[KEY].destroy();
+  }
+
+  const CONFIG = {
+	// Kompletten namen vom default Buchungspunkt hier angeben
+    projectLabel: "Nemo - HUK Digitale Services: Entwicklung",
+    picker: '[role="listbox"]',
+    option: '[role="option"]',
+    expandToggle: '[data-test-id="time-period-row-project-picker-expand-toggle"]',
+    timeout: 5000
+  };
+
+  let running = false;
+  let handledPicker = null;
+
+  const normalize = text =>
+    (text || "").trim().replace(/\s+/g, " ");
+
+  const findOption = (container, label) =>
+    [...container.querySelectorAll(CONFIG.option)].find(el =>
+      normalize(el.getAttribute("aria-label") || el.textContent) === label
+    );
+
+  // Prüfen, ob bereits ein Projekt ausgewählt ist
+  const hasSelection = picker =>
+    !!picker.querySelector(
+      '[role="option"][aria-selected="true"], [role="option"][data-state="checked"]'
+    );
+
+  const sleep = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+  async function selectProject(picker) {
+    if (running || handledPicker === picker) return;
+    if (!picker.isConnected) return;
+
+    // WICHTIG: Vor jeder Aktion prüfen
+    if (hasSelection(picker)) {
+      handledPicker = picker;
+      console.log("[Projekt-Automatik] Projekt bereits ausgewählt. Keine Aktion.");
+      return;
+    }
+
+    running = true;
+    const parts = CONFIG.projectLabel.split(":").map(normalize);
+
+    try {
+      if (parts.length > 1) {
+        const parent = findOption(picker, parts[0]);
+
+        if (!parent) {
+          console.warn("Oberprojekt nicht gefunden:", parts[0]);
+          return;
+        }
+
+        // Oberprojekt nur aufklappen, nicht auswählen
+        const toggle = parent.querySelector(CONFIG.expandToggle);
+
+        if (
+          toggle &&
+          parent.getAttribute("aria-expanded") !== "true"
+        ) {
+          toggle.click();
+        }
+
+        // Auf Unterprojekt warten
+        const start = Date.now();
+        let child = null;
+
+        while (Date.now() - start < CONFIG.timeout) {
+          if (!picker.isConnected) return;
+
+          // Während des Wartens erneut prüfen
+          if (hasSelection(picker)) {
+            handledPicker = picker;
+            console.log("[Projekt-Automatik] Auswahl erkannt. Abbruch.");
+            return;
+          }
+
+          child = findOption(picker, parts[1]);
+          if (child) break;
+
+          await sleep(100);
+        }
+
+        if (!child) {
+          console.warn("Unterprojekt nicht gefunden:", parts[1]);
+          return;
+        }
+
+        // Vor dem Klick nochmals prüfen
+        if (hasSelection(picker)) {
+          handledPicker = picker;
+          return;
+        }
+
+        child.click();
+
+      } else {
+        const option = findOption(picker, parts[0]);
+
+        if (!option) {
+          console.warn("Projekt nicht gefunden:", parts[0]);
+          return;
+        }
+
+        if (hasSelection(picker)) {
+          handledPicker = picker;
+          return;
+        }
+
+        option.click();
+      }
+
+      handledPicker = picker;
+
+      console.log(
+        "[Projekt-Automatik] Projekt ausgewählt:",
+        CONFIG.projectLabel
+      );
+
+    } finally {
+      running = false;
+    }
+  }
+
+  const observer = new MutationObserver(() => {
+    const picker = document.querySelector(CONFIG.picker);
+
+    if (picker && picker !== handledPicker) {
+      selectProject(picker);
+    }
+
+    if (!picker) {
+      handledPicker = null;
+    }
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [
+      "aria-expanded",
+      "aria-selected",
+      "data-state"
+    ]
+  });
+
+  window[KEY] = {
+    destroy() {
+      observer.disconnect();
+      delete window[KEY];
+      console.log("[Projekt-Automatik] Beendet.");
+    }
+  };
+
+  console.log("[Personio Skript - Projekt-Automatik] Aktiviert");
+})();
 `
     },
     {
       id: "comment-filter",
-      name: "Kommentar-Clipboard-Filter",
+      name: "Kommentarzeile filtern",
       enabled: false,
-      path: "/attendance/",
+      path: "/attendance/employee",
       settings: {},
-      code: `// Kommentar-Clipboard-Filter
+      code: String.raw`(() => {
+  // alles filter was nicht PRD-12345 ist für einfacheres copy pasta
+  const PRD_PATTERN = /\[?(PRD-\d+)\]?/gi;
+  const INPUT_SELECTOR = 'input[placeholder="Kommentar hinzufügen"]';
 
-console.log("[Personio Toolbox] Kommentar-Filter geladen");
+  function filterText(text) {
+    return [...text.matchAll(PRD_PATTERN)]
+      .map(match => match[1])
+      .join(' ');
+  }
 
-// Beispiel:
-// [PRD-11119] wird zu PRD-11119
+  document.addEventListener('paste', (event) => {
+    const input = event.target.closest(INPUT_SELECTOR);
+    if (!input) return;
+
+    const clipboardText = event.clipboardData?.getData('text');
+    if (!clipboardText) return;
+
+    const filtered = filterText(clipboardText);
+
+    event.preventDefault();
+
+    if (!filtered) return;
+
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const current = input.value;
+
+    const newValue =
+      current.slice(0, start) +
+      filtered +
+      current.slice(end);
+
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    ).set;
+
+    setter.call(input, newValue);
+
+    input.dispatchEvent(new Event('input', {
+      bubbles: true
+    }));
+
+    input.setSelectionRange(
+      start + filtered.length,
+      start + filtered.length
+    );
+  }, true);
+
+  console.log('[Personio Skript - PRD-Kommentarfilter] Aktiviert');
+})();
 `
-    }
+    },
   ];
 }
 

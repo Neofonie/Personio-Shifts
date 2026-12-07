@@ -50,11 +50,6 @@
           </div>
 
           <div class="panel editor">
-		    <label class="check">
-              <input type="checkbox" id="scriptEnabled">
-              Skript aktivieren
-            </label>
-			
 		    <div class="form-group">
 			  <label for="scriptName">Skriptname</label>
 			  <input type="text" id="scriptName">
@@ -78,6 +73,11 @@
             <label for="scriptSettings">Individuelle Einstellungen (JSON)</label>
             <textarea id="scriptSettings" class="small-editor"
               spellcheck="false">{}</textarea>
+
+            <label class="check">
+              <input type="checkbox" id="scriptEnabled">
+              Skript aktivieren
+            </label>
 
             <div class="toolbar">
               <button id="saveScript">Speichern</button>
