@@ -1,14 +1,64 @@
 # Personio Neofonie UI Shifts
 
-Für eine besseres Buchungserlebnis gibt es diese Browser Extension
+Für ein besseres Buchungserlebnis gibt es diese Chrome Browser Extension für Neofoniker mit BCS Gewohnheiten.
 
 Author: Willy Woitas
 
 ## Setup
 
+```
+$ git clone https://github.com/Neofonie/Personio-Shifts.git
+```
 
-![Skripte Setup](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/fa11a7960e8200f50cccbbf1defa74ff3ed27b01/readme-assets/option.png)
+[Chrome Erweiterung](chrome://extensions/) öffnen
+
+1. `Entpackte Erweiterung laden` drücken
+2. `C:\neofonie\personio-shifts` auswählen
+3. `Personio Toolbox 1.1.0` > `Details` öffnen
+4. `Nutzerscripts zulassen` aktivieren (Dies dient das die Skripte im Personio Tab ausgeführt werden können) 
+![Addon Settings](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon-settings.png)
+5. Über das `P` im Chrome oben rechts `Einstellungen öffnen` drücken
+![Toolbox im Chrome](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon.png)
+![Skripte Setup](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/option.png)
 
 ## Default Skripte
 
+Personio Default Zustand ohne aktive Skripte:
+![Personio Default](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-without.png)
 
+Personio Zustand mit aktiven Skripten:
+![Personio Fixxed](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addons-active.png)
+![Personio Fixxed console](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/console.png)
+
+### 1. Pause entfernen
+
+Hier wird jediglich die Leere Pause default entfernt weil sie nicht gebraucht wird.
+
+### 2. Endzeit mit übernehmen
+
+Die letzte eingegebene Endzeit wird wie im BCS als Startzeit übertragen. Diese kann im Nachgang verändert werden.
+
+### 3. Zeit Spalte kleiner
+
+Diese wird verkleinert, das die Spalte auf kleineren Displays nicht soviel Platz frisst und eine Horizontale 
+Scrollbar erzeugt.
+
+### 4. Kommentar Input fest Breite
+
+Je nach Eingabe und Displaygröße passt sich das Kommentarfeld an und das nervt bei größerer Eingabe. 
+Die Breite kann im Skript angepasst werden.
+
+### 5. Projekt vorselektierer (Default: aus)
+
+Hier kann bestimmt werden, welches Projekt bei Klick auf den Picker automatisch angeklickt werden soll.
+Das Projekt muss im Skript angepasst werden.
+
+### 6. Kommentarzeile filtern (Default: aus)
+
+Hier wird per Regexp gefiltert bei der Eingabe von einem Kommentar. Beispiel: "PRD-12345" ist das was im Kommentar 
+stehen soll aber man kopiert zum Beispiel aus dem Jira "Projekt Name 🐝PRD-12345 Ticket Beschreibung", der Filter 
+nimmt dann nur die Ticket "PRD-12345" aus dem Clipboard. Dieser Filter/Skript kann angepasst werden.
+
+
+
+Viel Spaß damit.
