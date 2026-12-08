@@ -6,7 +6,7 @@ Author: Willy Woitas
 
 ## Setup
 
-1. `$ git clone https://github.com/Neofonie/Personio-Shifts.git`
+1. `$ git clone https://github.com/Neofonie/Personio-Shifts.git` oder ![ZIP Downloaden](https://github.com/Neofonie/Personio-Shifts/archive/refs/heads/main.zip)
 2. Chrome Erweiterung `chrome://extensions/` öffnen
 3. `Entpackte Erweiterung laden` drücken
 4. `C:\neofonie\personio-shifts` auswählen
