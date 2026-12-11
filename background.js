@@ -44,11 +44,11 @@ async function checkUserScriptsAPI() {
 async function syncScripts() {
   if (!(await checkUserScriptsAPI())) {
     console.warn(
-      "[Personio Toolbox] Bitte Allow User Scripts aktivieren."
+      "[Personio Toolbox] Bitte Allow User Scripts aktivieren, danach Erweiterung neu laden."
     );
-    return;
+    return false;
   }
-	
+
   const config = await chrome.storage.local.get({
     scripts: [],
     settings: { autoRun: true }
@@ -67,13 +67,21 @@ async function syncScripts() {
     });
   }
 
-  if (!config.settings.autoRun) return;
+  if (!config.settings.autoRun) {
+    console.warn("[Personio Toolbox] autoRun ist aus.");
+    return true;
+  }
 
-  const enabledScripts = config.scripts.filter(
+  const enabledScripts = (config.scripts || []).filter(
     script => script.enabled && script.code.trim()
   );
 
-  if (!enabledScripts.length) return;
+  if (!enabledScripts.length) {
+    console.warn(
+      "[Personio Toolbox] Keine Skripte in Storage. Bitte einmal die Einstellungen öffnen."
+    );
+    return true;
+  }
 
   await chrome.userScripts.register(
     enabledScripts.map(script => ({
@@ -91,6 +99,21 @@ async function syncScripts() {
     "[Personio Toolbox] Registriert:",
     enabledScripts.length
   );
+
+  return true;
+}
+
+async function syncScriptsWithRetry(attempts = 5, delayMs = 2000) {
+  for (let i = 0; i < attempts; i++) {
+    const ok = await syncScripts().catch(error => {
+      console.error(error);
+      return false;
+    });
+
+    if (ok) return;
+
+    await new Promise(resolve => setTimeout(resolve, delayMs));
+  }
 }
 
 // Bei Änderungen aktualisieren
@@ -103,14 +126,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-// Beim Start wiederherstellen
+// Beim Start / Install / Service-Worker-Wake wiederherstellen
 chrome.runtime.onStartup.addListener(() => {
-  syncScripts().catch(console.error);
+  syncScriptsWithRetry().catch(console.error);
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  syncScripts().catch(console.error);
+  syncScriptsWithRetry().catch(console.error);
 });
+
+syncScriptsWithRetry().catch(console.error);
 
 // Manuelle Ausführung aus dem Editor
 chrome.runtime.onMessage.addListener(

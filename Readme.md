@@ -10,16 +10,31 @@ Author: Willy Woitas
 2. Chrome Erweiterung `chrome://extensions/` öffnen
 3. `Entpackte Erweiterung laden` drücken
 4. `C:\neofonie\personio-shifts` auswählen
-5. `Personio Toolbox 1.1.0` > `Details` öffnen
-6. `Nutzerscripts zulassen` aktivieren (Dies dient das die Skripte im Personio Tab ausgeführt werden können)
+5. `Personio Toolbox 1.2.0` > `Details` öffnen
+6. `Nutzerscripts zulassen` / `Allow User Scripts` aktivieren (sonst laufen die Skripte nicht)
+7. Zurück zu `chrome://extensions/` und bei der Extension **Neu laden** klicken (wichtig nach Schritt 6)
+8. Über das `P` im Chrome oben rechts **Einstellungen öffnen** (lädt die Default-Skripte in den Storage)
+9. Personio-Tab einmal hard-refreshen (`Cmd/Ctrl+Shift+R`) auf `.../attendance/employee/...`
 
 ![Addon Settings](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon-settings.png)
 
-7. Über das `P` im Chrome oben rechts `Einstellungen öffnen` drücken
+10. Über das `P` im Chrome oben rechts `Einstellungen öffnen` drücken
 
 ![Toolbox im Chrome](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/addon.png)
 
 ![Skripte Setup](https://raw.githubusercontent.com/Neofonie/Personio-Shifts/refs/heads/main/readme-assets/option.png)
+
+### Wenn es bei dir nicht läuft
+
+Häufigste Ursache: **Allow User Scripts** wurde aktiviert, aber die Extension danach nicht neu geladen und/oder die Einstellungsseite nie geöffnet. Ohne den Options-Open liegen oft noch keine Skripte im Storage, und ohne Reload nach dem Allow-Toggle wurden sie nie registriert.
+
+Schnellcheck:
+1. Chrome-Version ≥ **135** (`chrome://settings/help`)
+2. Extension-Details: **Nutzerscripts zulassen** an
+3. Extension **Neu laden**
+4. Toolbox-**Einstellungen** einmal öffnen → aktive Skripte sichtbar?
+5. Personio-URL muss `https://neofonie-gmbh-1.app.personio.com/` sein
+6. Personio-Konsole (`F12`): Logs wie `[Personio Skript - ...]` bzw. `[Personio Toolbox] Registriert:` im Service Worker (`chrome://extensions` → Service Worker “Prüfen”)
 
 ## Default Skripte
 
@@ -51,6 +66,19 @@ Das Projekt muss im Skript angepasst werden.
 Hier wird per Regexp gefiltert bei der Eingabe von einem Kommentar. Beispiel: "PRD-12345" ist das was im Kommentar 
 stehen soll aber man kopiert zum Beispiel aus dem Jira "Projekt Name 🐝PRD-12345 Ticket Beschreibung", der Filter 
 nimmt dann nur die Ticket "PRD-12345" aus dem Clipboard. Dieser Filter/Skript kann angepasst werden.
+
+### 7. Zuletzt erfasste Unterprojekte (Default: an)
+
+Personio zeigt im Projekt-Picker nur "Zuletzt erfasste Projekte" (Oberprojekte). Dieses Skript ergänzt direkt
+darüber die Liste "Zuletzt erfasste Unterprojekte" (max. 10) im Format `Oberprojekt: Unterprojekt`,
+mit derselben Schrift wie Personios eigene Liste.
+
+Quellen der Liste:
+- bereits gebuchte Einträge auf der offenen Anwesenheitsseite
+- lokal gemerkte Auswahl (localStorage), sobald Unterprojekte gewählt werden
+- Boost für Unterprojekte, deren Oberprojekt in Personios "Zuletzt erfasste Projekte" vorkommt
+
+Klick auf einen Eintrag klappt das Oberprojekt auf und wählt das Unterprojekt aus.
 
 ## Zustände
 

@@ -566,6 +566,476 @@ function getDefaultScripts() {
 })();
 `
     },
+    {
+      id: "recent-subprojects",
+      name: "Zuletzt erfasste Unterprojekte",
+      enabled: true,
+      path: "/attendance/employee",
+      settings: {},
+      code: String.raw`(() => {
+  const KEY = "__recentSubprojects";
+
+  if (window[KEY]?.destroy) {
+    window[KEY].destroy();
+  }
+
+  const CONFIG = {
+    maxItems: 10,
+    storageKey: "personio-toolbox-recent-subprojects",
+    picker: '[role="listbox"]',
+    option: '[role="option"]',
+    expandToggle:
+      '[data-test-id="time-period-row-project-picker-expand-toggle"]',
+    row: '[data-test-id="timeEntryRow"]',
+    sectionId: "pt-recent-subprojects",
+    timeout: 5000
+  };
+
+  const normalize = text =>
+    (text || "").trim().replace(/\s+/g, " ");
+
+  const optionLabel = el =>
+    normalize(el.getAttribute("aria-label") || el.textContent);
+
+  const sleep = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+  function loadStored() {
+    try {
+      const raw = localStorage.getItem(CONFIG.storageKey);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveStored(list) {
+    try {
+      localStorage.setItem(
+        CONFIG.storageKey,
+        JSON.stringify(list.slice(0, 50))
+      );
+    } catch {
+      // ignore quota / private mode
+    }
+  }
+
+  function remember(parent, child) {
+    parent = normalize(parent);
+    child = normalize(child);
+    if (!parent || !child) return;
+
+    const label = parent + ": " + child;
+    const next = loadStored().filter(item => item.label !== label);
+    next.unshift({
+      parent,
+      child,
+      label,
+      at: Date.now()
+    });
+    saveStored(next);
+  }
+
+  function parseParentChild(text) {
+    text = normalize(text);
+    if (!text || /wählen/i.test(text)) return null;
+
+    const sep = text.indexOf(":");
+    if (sep <= 0) return null;
+
+    const parent = normalize(text.slice(0, sep));
+    const child = normalize(text.slice(sep + 1));
+    if (!parent || !child) return null;
+
+    return {
+      parent,
+      child,
+      label: parent + ": " + child,
+      at: Date.now()
+    };
+  }
+
+  function isParentOption(option) {
+    return !!option.querySelector(CONFIG.expandToggle);
+  }
+
+  function findParentOf(option, picker) {
+    const options = [...picker.querySelectorAll(CONFIG.option)];
+    const index = options.indexOf(option);
+
+    for (let i = index - 1; i >= 0; i--) {
+      if (isParentOption(options[i])) return options[i];
+    }
+
+    return null;
+  }
+
+  function onPickerClick(event) {
+    const option = event.target.closest(CONFIG.option);
+    if (!option) return;
+
+    const picker = option.closest(CONFIG.picker);
+    if (!picker) return;
+    if (isParentOption(option)) return;
+
+    const parent = findParentOf(option, picker);
+    if (!parent) return;
+
+    remember(optionLabel(parent), optionLabel(option));
+  }
+
+  function scrapeTimesheet() {
+    const found = [];
+
+    document.querySelectorAll(CONFIG.row).forEach(row => {
+      const candidates = [
+        ...row.querySelectorAll('[data-test-id*="project"]'),
+        ...row.querySelectorAll('button[aria-haspopup="listbox"]'),
+        ...row.querySelectorAll('[role="combobox"]')
+      ];
+
+      candidates.forEach(el => {
+        const texts = [
+          el.getAttribute("aria-label"),
+          el.getAttribute("title"),
+          el.textContent
+        ];
+
+        for (const text of texts) {
+          const parsed = parseParentChild(text);
+          if (parsed) {
+            found.push(parsed);
+            break;
+          }
+        }
+      });
+    });
+
+    return found;
+  }
+
+  function scrapePersonioRecentParents(picker) {
+    const parents = [];
+    const nodes = [
+      ...picker.querySelectorAll("div, span, p, label, h1, h2, h3, h4")
+    ];
+
+    const heading = nodes.find(el => {
+      if (el.querySelector(CONFIG.option)) return false;
+      const text = normalize(el.textContent);
+      return (
+        text === "Zuletzt erfasste Projekte" ||
+        text === "Recently tracked projects" ||
+        text === "Recent projects"
+      );
+    });
+
+    if (!heading) return parents;
+
+    const group =
+      heading.closest('[role="group"]') || heading.parentElement;
+
+    if (!group) return parents;
+
+    group.querySelectorAll(CONFIG.option).forEach(option => {
+      const label = optionLabel(option);
+      if (label) parents.push(label);
+    });
+
+    return [...new Set(parents)];
+  }
+
+  function mergeRecent(picker) {
+    const map = new Map();
+
+    const add = (item, boost = 0) => {
+      if (!item?.parent || !item?.child) return;
+
+      const label = item.parent + ": " + item.child;
+      const prev = map.get(label);
+      const at = item.at || 0;
+
+      if (!prev || at >= prev.at) {
+        map.set(label, {
+          parent: item.parent,
+          child: item.child,
+          label,
+          at,
+          score: (prev ? prev.score : 0) + boost + at / 1e12
+        });
+      } else {
+        prev.score += boost;
+      }
+    };
+
+    loadStored().forEach((item, index) => {
+      add(item, 1000 - index);
+    });
+
+    scrapeTimesheet().forEach((item, index) => {
+      add(item, 500 - index);
+    });
+
+    if (picker) {
+      const recentParents = new Set(
+        scrapePersonioRecentParents(picker).map(normalize)
+      );
+
+      for (const item of map.values()) {
+        if (recentParents.has(item.parent)) {
+          item.score += 300;
+        }
+      }
+    }
+
+    return [...map.values()]
+      .sort((a, b) => b.score - a.score || b.at - a.at)
+      .slice(0, CONFIG.maxItems);
+  }
+
+  async function selectSubproject(picker, parentLabel, childLabel) {
+    const findOption = label =>
+      [...picker.querySelectorAll(CONFIG.option)].find(
+        el => optionLabel(el) === label
+      );
+
+    const parent = findOption(parentLabel);
+
+    if (!parent) {
+      console.warn(
+        "[Unterprojekte] Oberprojekt nicht gefunden:",
+        parentLabel
+      );
+      return;
+    }
+
+    const toggle = parent.querySelector(CONFIG.expandToggle);
+
+    if (toggle && parent.getAttribute("aria-expanded") !== "true") {
+      toggle.click();
+    }
+
+    const start = Date.now();
+    let child = null;
+
+    while (Date.now() - start < CONFIG.timeout) {
+      if (!picker.isConnected) return;
+
+      child = findOption(childLabel);
+      if (child) break;
+
+      await sleep(100);
+    }
+
+    if (!child) {
+      console.warn(
+        "[Unterprojekte] Unterprojekt nicht gefunden:",
+        childLabel
+      );
+      return;
+    }
+
+    remember(parentLabel, childLabel);
+    child.click();
+  }
+
+  function findRecentUi(picker) {
+    const nodes = [
+      ...picker.querySelectorAll("div, span, p, label, h1, h2, h3, h4")
+    ];
+
+    const heading = nodes.find(el => {
+      if (el.querySelector(CONFIG.option)) return false;
+      const text = normalize(el.textContent);
+      return (
+        text === "Zuletzt erfasste Projekte" ||
+        text === "Recently tracked projects" ||
+        text === "Recent projects"
+      );
+    });
+
+    if (!heading) return null;
+
+    const group =
+      heading.closest('[role="group"]') || heading.parentElement;
+
+    const sampleOption =
+      (group && group.querySelector(CONFIG.option)) ||
+      picker.querySelector(CONFIG.option);
+
+    return {
+      heading,
+      group,
+      sampleOption,
+      anchor: group || heading
+    };
+  }
+
+  function applyLook(source, target) {
+    if (!source || !target) return;
+
+    if (source.className) {
+      target.className = source.className;
+    }
+
+    const style = getComputedStyle(source);
+    target.style.fontFamily = style.fontFamily;
+    target.style.fontSize = style.fontSize;
+    target.style.fontWeight = style.fontWeight;
+    target.style.fontStyle = style.fontStyle;
+    target.style.lineHeight = style.lineHeight;
+    target.style.letterSpacing = style.letterSpacing;
+    target.style.color = style.color;
+  }
+
+  function buildSection(items, picker, ui) {
+    const section = document.createElement("div");
+    section.id = CONFIG.sectionId;
+    section.setAttribute("data-pt-recent-subprojects", "true");
+
+    if (ui?.group?.className) {
+      section.className = ui.group.className;
+    }
+
+    const heading = document.createElement(
+      ui?.heading?.tagName || "div"
+    );
+    heading.textContent = "Zuletzt erfasste Unterprojekte";
+    applyLook(ui?.heading, heading);
+    section.appendChild(heading);
+
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.textContent = "Noch keine Unterprojekte erfasst";
+      applyLook(ui?.sampleOption || ui?.heading, empty);
+      if (empty.style.opacity === "" || empty.style.opacity === "1") {
+        empty.style.opacity = "0.6";
+      }
+      section.appendChild(empty);
+      return section;
+    }
+
+    items.forEach(item => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = item.label;
+      btn.title = item.label;
+      btn.style.cssText = [
+        "display:block",
+        "width:100%",
+        "text-align:left",
+        "border:0",
+        "background:transparent",
+        "cursor:pointer",
+        "padding:0"
+      ].join(";");
+
+      applyLook(ui?.sampleOption, btn);
+
+      // Keep button chrome from resetting Personio option padding
+      if (ui?.sampleOption) {
+        const style = getComputedStyle(ui.sampleOption);
+        btn.style.padding = style.padding;
+        btn.style.margin = style.margin;
+        btn.style.boxSizing = style.boxSizing;
+      }
+
+      btn.addEventListener("mouseenter", () => {
+        btn.style.background = "rgba(0,0,0,0.06)";
+      });
+
+      btn.addEventListener("mouseleave", () => {
+        btn.style.background = "transparent";
+      });
+
+      btn.addEventListener("mousedown", event => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
+      btn.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        selectSubproject(picker, item.parent, item.child);
+      });
+
+      section.appendChild(btn);
+    });
+
+    return section;
+  }
+
+  function inject(picker) {
+    if (!picker?.isConnected) return;
+
+    picker.querySelector("#" + CONFIG.sectionId)?.remove();
+
+    const ui = findRecentUi(picker);
+    const items = mergeRecent(picker);
+    const section = buildSection(items, picker, ui);
+
+    if (ui?.anchor) {
+      ui.anchor.before(section);
+    } else {
+      picker.prepend(section);
+    }
+  }
+
+  let lastPicker = null;
+
+  const observer = new MutationObserver(() => {
+    const picker = document.querySelector(CONFIG.picker);
+
+    if (picker && picker !== lastPicker) {
+      lastPicker = picker;
+      setTimeout(() => inject(picker), 50);
+      return;
+    }
+
+    if (!picker) {
+      lastPicker = null;
+      return;
+    }
+
+    if (!picker.querySelector("#" + CONFIG.sectionId)) {
+      inject(picker);
+    }
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  document.addEventListener("click", onPickerClick, true);
+
+  const harvest = () => {
+    scrapeTimesheet().forEach(item => {
+      remember(item.parent, item.child);
+    });
+  };
+
+  harvest();
+  const harvestTimer = setInterval(harvest, 5000);
+
+  window[KEY] = {
+    destroy() {
+      observer.disconnect();
+      clearInterval(harvestTimer);
+      document.removeEventListener("click", onPickerClick, true);
+      document.querySelector("#" + CONFIG.sectionId)?.remove();
+      delete window[KEY];
+      console.log("[Unterprojekte] Beendet.");
+    }
+  };
+
+  console.log(
+    "[Personio Skript - Zuletzt erfasste Unterprojekte] Aktiviert"
+  );
+})();
+`
+    },
   ];
 }
 
@@ -631,6 +1101,35 @@ async function init() {
 
     if (Array.isArray(data.scripts)) {
       scripts = data.scripts;
+
+      const defaults = getDefaultScripts();
+      let changed = false;
+
+      defaults.forEach(def => {
+        const existing = scripts.find(script => script.id === def.id);
+
+        if (!existing) {
+          scripts.push(def);
+          changed = true;
+          return;
+        }
+
+        // Keep enabled/settings; refresh shipped script body/name/path
+        if (
+          existing.code !== def.code ||
+          existing.name !== def.name ||
+          existing.path !== def.path
+        ) {
+          existing.code = def.code;
+          existing.name = def.name;
+          existing.path = def.path;
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        await chrome.storage.local.set({ scripts });
+      }
     } else {
       scripts = getDefaultScripts();
 
